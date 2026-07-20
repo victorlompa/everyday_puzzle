@@ -1,6 +1,6 @@
 import type { Board } from "./board.js";
 import { extractRegions } from "./regions.js";
-import { resolveRules, type PuzzleRules } from "./rules.js";
+import { resolveRules, type PuzzleRules, type ResolvedRules } from "./rules.js";
 import { canBecomeValidPiece, type Offset } from "./shapes.js";
 
 export interface RegionResult {
@@ -19,6 +19,19 @@ function toOffsets(board: Board, cells: readonly number[]): Offset[] {
   return cells.map((id): Offset => [board.rowOf(id), board.colOf(id)]);
 }
 
+function symbolCountsOf(
+  resolved: Extract<ResolvedRules, { mode: "symbols" }>,
+  cells: readonly number[],
+): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const cell of cells) {
+    const symbol = resolved.cellSymbols.get(cell);
+    if (symbol === undefined) continue;
+    counts.set(symbol, (counts.get(symbol) ?? 0) + 1);
+  }
+  return counts;
+}
+
 export function validatePuzzle(board: Board, rules: PuzzleRules): ValidationResult {
   const resolved = resolveRules(rules);
   const regions = extractRegions(board);
@@ -27,6 +40,18 @@ export function validatePuzzle(board: Board, rules: PuzzleRules): ValidationResu
   const results: RegionResult[] = regions.map((region, index) => {
     for (const cell of region.cells) cellToRegion.set(cell, index);
     const violations: string[] = [];
+
+    if (resolved.mode === "symbols") {
+      const counts = symbolCountsOf(resolved, region.cells);
+      const hasEachOnce = counts.size === resolved.symbolCount && [...counts.values()].every((c) => c === 1);
+      if (!hasEachOnce) {
+        violations.push(
+          `Piece has ${counts.size} of the ${resolved.symbolCount} required symbol(s), and must have exactly one of each`,
+        );
+      }
+      return { cells: region.cells, shapeName: null, violations };
+    }
+
     const shapeName = resolved.catalog.match(toOffsets(board, region.cells));
     if (shapeName === null) {
       violations.push(`Piece of ${region.cells.length} cell(s) doesn't match any allowed shape`);
@@ -42,7 +67,7 @@ export function validatePuzzle(board: Board, rules: PuzzleRules): ValidationResu
     return { cells: region.cells, shapeName, violations };
   });
 
-  if (resolved.forbidIdenticalAdjacent) {
+  if (resolved.mode === "shapes" && resolved.forbidIdenticalAdjacent) {
     const checkedPairs = new Set<string>();
     for (const cellId of board.allCellIds()) {
       const regionIndex = cellToRegion.get(cellId)!;
@@ -78,6 +103,14 @@ export function evaluateDraft(
 ): readonly string[] {
   if (draftCells.length === 0) return [];
   const resolved = resolveRules(rules);
+
+  if (resolved.mode === "symbols") {
+    const counts = symbolCountsOf(resolved, draftCells);
+    for (const count of counts.values()) {
+      if (count > 1) return ["This piece already has more than one of the same symbol"];
+    }
+    return [];
+  }
 
   const hintNames = new Set<string>();
   for (const cell of draftCells) {

@@ -116,8 +116,19 @@ button {
   padding: 0 24px;
   border-right: 2px solid #e2e2e2;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 14px;
+}
+
+.generate-next-button {
+  padding: 10px 16px;
+  border-radius: 6px;
+  border: none;
+  background: #2e7d32;
+  color: #fff;
+  font-weight: 600;
 }
 
 .rules-panel {

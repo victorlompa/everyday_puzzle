@@ -1,7 +1,9 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
-import type { Board } from "./engine";
+import type { Board, Offset } from "./engine";
+import { MiniShape } from "./MiniShape";
 import { PALETTE } from "./palette";
 import { HATCH_BACKGROUND, OPEN_COLOR, WALL_COLOR } from "./ruleStyles";
+import { SymbolGlyph } from "./SymbolGlyph";
 
 const CELL_SIZE = 40;
 const SOFT_VIOLATION_COLOR = "#d32f2f";
@@ -10,6 +12,8 @@ export interface BoardGridProps {
   readonly board: Board;
   readonly cellGroup: ReadonlyMap<number, number>;
   readonly violatingCells: ReadonlySet<number>;
+  readonly shapeCellOverlay?: ReadonlyMap<number, readonly Offset[]>;
+  readonly symbolOverlay?: ReadonlyMap<number, number>;
   readonly onPaint: (cellId: number) => void;
   readonly onSeal: (cellId: number) => void;
 }
@@ -31,7 +35,15 @@ function edgeVisual(hasWall: boolean, isColorBoundary: boolean, violating: boole
   return { thickness: 1, style: { background: OPEN_COLOR } };
 }
 
-export function BoardGrid({ board, cellGroup, violatingCells, onPaint, onSeal }: BoardGridProps) {
+export function BoardGrid({
+  board,
+  cellGroup,
+  violatingCells,
+  shapeCellOverlay,
+  symbolOverlay,
+  onPaint,
+  onSeal,
+}: BoardGridProps) {
   const [isPainting, setIsPainting] = useState(false);
 
   useEffect(() => {
@@ -133,6 +145,36 @@ export function BoardGrid({ board, cellGroup, violatingCells, onPaint, onSeal }:
             <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: bottom.thickness, ...bottom.style }} />
             <div style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: left.thickness, ...left.style }} />
             <div style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: right.thickness, ...right.style }} />
+            {shapeCellOverlay?.get(id) && (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  pointerEvents: "none",
+                }}
+                title="This cell is part of a piece with this exact shape"
+              >
+                <MiniShape cells={shapeCellOverlay.get(id)!} cellPx={7} color="#5c5c5c" />
+              </div>
+            )}
+            {symbolOverlay?.get(id) !== undefined && (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  pointerEvents: "none",
+                }}
+                title="This cell carries a symbol - every piece needs exactly one of each"
+              >
+                <SymbolGlyph symbolType={symbolOverlay.get(id)!} />
+              </div>
+            )}
           </div>
         );
       })}

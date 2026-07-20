@@ -69,3 +69,74 @@ describe("solve", () => {
     expect(calls).toBeGreaterThan(0);
   });
 });
+
+describe("solve - symbols rule", () => {
+  it("finds every valid free-form partition into regions with exactly one of each symbol", () => {
+    // 3x2 board: cell0=symbolA, cell1=symbolB (top row), cell3=symbolA, cell4=symbolB (bottom row).
+    const board = new Board(3, 2);
+    const cellSymbols = new Map([
+      [0, 0],
+      [1, 1],
+      [3, 0],
+      [4, 1],
+    ]);
+    const solutions = solve(board, { symbols: { count: 2, cellSymbols } }, { limit: 10 });
+
+    const normalize = (solution: (typeof solutions)[number]) =>
+      solution
+        .map((r) => [...r.cells].sort((a, b) => a - b).join(","))
+        .sort()
+        .join("|");
+    const keys = new Set(solutions.map(normalize));
+
+    expect(keys).toEqual(
+      new Set([
+        "0,1|2,3,4,5",
+        "0,1,2|3,4,5",
+        "0,1,2,5|3,4",
+      ]),
+    );
+  });
+
+  it("never places two of the same symbol in one region", () => {
+    const board = new Board(3, 1);
+    const cellSymbols = new Map([
+      [0, 0],
+      [1, 0],
+    ]);
+    const solutions = solve(board, { symbols: { count: 1, cellSymbols } }, { limit: 10 });
+    for (const solution of solutions) {
+      for (const region of solution) {
+        const symbolsInRegion = region.cells.filter((c) => cellSymbols.has(c));
+        expect(symbolsInRegion.length).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it("respects fixed walls as region boundaries", () => {
+    // 3x3 board, cell0 has two possible type-1 partners (cell1 and cell3).
+    const cellSymbols = new Map([
+      [0, 0],
+      [1, 1],
+      [3, 1],
+      [8, 0],
+    ]);
+    const withoutWall = solve(new Board(3, 3), { symbols: { count: 2, cellSymbols } }, { limit: 50 });
+    expect(withoutWall.some((s) => s.some((r) => r.cells.includes(0) && r.cells.includes(1)))).toBe(true);
+    expect(withoutWall.some((s) => s.some((r) => r.cells.includes(0) && r.cells.includes(3)))).toBe(true);
+
+    const withWall = new Board(3, 3);
+    withWall.setWall(0, 1, true, true);
+    const solutions = solve(withWall, { symbols: { count: 2, cellSymbols } }, { limit: 50 });
+    expect(solutions.length).toBeGreaterThan(0);
+    expect(solutions.every((s) => s.some((r) => r.cells.includes(0) && r.cells.includes(3)))).toBe(true);
+    expect(solutions.some((s) => s.some((r) => r.cells.includes(0) && r.cells.includes(1)))).toBe(false);
+  });
+
+  it("rejects combining symbols with a catalog or sizeBounds", () => {
+    const board = new Board(2, 2);
+    expect(() =>
+      solve(board, { symbols: { count: 1, cellSymbols: new Map() }, sizeBounds: { min: 1, max: 4 } }),
+    ).toThrow();
+  });
+});

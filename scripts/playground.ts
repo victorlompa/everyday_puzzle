@@ -1,3 +1,4 @@
+import { Board } from "../src/board.js";
 import { createRandomGame } from "../src/gamesetup.js";
 import { generatePuzzle } from "../src/generator.js";
 import { mulberry32 } from "../src/random.js";
@@ -72,3 +73,43 @@ const { puzzle: randomGame, activeRules } = createRandomGame({
 });
 console.log("\nRules for this game:", activeRules);
 showPuzzle("Random game (irregular shape, medium difficulty)", randomGame);
+
+{
+  // Symbols rule: free-form regions, no fixed shape catalog - every piece must
+  // contain exactly one of each symbol type. Seed a symbol layout on a 4x2 board
+  // (matches the same trick gamesetup.ts uses) then generate from it.
+  const width = 4;
+  const height = 2;
+  const symbolCount = 2;
+  const seedRandom = mulberry32(11);
+  const blank = new Board(width, height);
+  const [seed] = solve(blank, { sizeBounds: { min: symbolCount, max: symbolCount + 2 } }, {
+    limit: 1,
+    random: seedRandom,
+  });
+  const cellSymbols = new Map<number, number>();
+  if (seed) {
+    for (const region of seed) {
+      const chosen = [...region.cells].sort(() => seedRandom() - 0.5).slice(0, symbolCount);
+      chosen.forEach((cell, symbolType) => cellSymbols.set(cell, symbolType));
+    }
+  }
+
+  const symbolPuzzle = generatePuzzle({
+    width,
+    height,
+    rules: { symbols: { count: symbolCount, cellSymbols } },
+    random: mulberry32(11),
+  });
+
+  console.log(`\n=== Symbols rule (${width}x${height}, ${symbolCount} symbol types) ===`);
+  console.log(
+    "\nSymbol layout (digit = symbol type, blank = no symbol):",
+    renderBoard(symbolPuzzle.solution, (cell) => {
+      const symbol = cellSymbols.get(cell);
+      return symbol !== undefined ? String(symbol) : " ";
+    }),
+  );
+  const found = solve(symbolPuzzle.player, symbolPuzzle.rules, { limit: 2 });
+  console.log(`\nSolutions found from the givens: ${found.length} (1 = unique, confirms the puzzle)`);
+}

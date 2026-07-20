@@ -23,11 +23,48 @@ export interface PaintSession {
   readonly cellGroup: ReadonlyMap<number, number>;
   readonly validation: ValidationResult;
   readonly violatingCells: ReadonlySet<number>;
+  readonly isComplete: boolean;
   readonly lastError: string | null;
   paintCell(cellId: number, color: number | null): void;
   sealPiece(cellId: number): void;
   eraseWallsAt(cellId: number): void;
   loadBoard(spec: BoardSpec, existingBoard?: Board, presetGroup?: ReadonlyMap<number, number>): void;
+}
+
+/**
+ * Walls are only a visual aid while painting: the player never has to manually seal
+ * every piece for the board to count as complete. This builds a throwaway Board whose
+ * only boundaries are the puzzle's real fixed (given) walls, plus a synthesized wall
+ * between any two adjacent cells painted with different colors (an uncolored cell never
+ * implies a boundary). Running the normal wall-based validatePuzzle against that board
+ * is how completeness gets checked, so the rule logic itself never has to know about
+ * paint colors at all.
+ *
+ * Fixed edges always win over paint color, in both directions: a fixed wall can't be
+ * painted away, and - just as important - a fixed *opening* can't be split by painting
+ * the two sides different colors. Letting color override a fixed opening would let a
+ * player "complete" the board with a different partition than the one the generator
+ * actually proved unique, which is indistinguishable from the puzzle being broken.
+ */
+function buildEffectiveBoard(board: Board, cellGroup: ReadonlyMap<number, number>): Board {
+  const mask = Array.from({ length: board.width * board.height }, (_, id) => board.isActive(id));
+  const effective = new Board(board.width, board.height, mask);
+  for (const cell of board.allCellIds()) {
+    for (const neighbor of board.neighbors(cell)) {
+      if (neighbor <= cell) continue;
+      const edge = board.getEdge(cell, neighbor);
+      let wall: boolean;
+      if (edge.fixed) {
+        wall = edge.wall;
+      } else {
+        const colorA = cellGroup.get(cell);
+        const colorB = cellGroup.get(neighbor);
+        wall = colorA !== undefined && colorB !== undefined && colorA !== colorB;
+      }
+      effective.setWall(cell, neighbor, wall, true);
+    }
+  }
+  return effective;
 }
 
 function colorComponentContaining(
@@ -146,6 +183,12 @@ export function usePaintSession(initial: BoardSpec): PaintSession {
     return result;
   }, [version, spec.rules]);
 
+  const isComplete = useMemo(() => {
+    if (cellGroupRef.current.size !== boardRef.current.cellCount) return false;
+    const effectiveBoard = buildEffectiveBoard(boardRef.current, cellGroupRef.current);
+    return validatePuzzle(effectiveBoard, spec.rules).valid;
+  }, [version, spec.rules]);
+
   return {
     board: boardRef.current,
     width: spec.width,
@@ -155,6 +198,7 @@ export function usePaintSession(initial: BoardSpec): PaintSession {
     cellGroup: cellGroupRef.current,
     validation,
     violatingCells,
+    isComplete,
     lastError,
     paintCell,
     sealPiece,

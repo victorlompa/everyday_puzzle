@@ -1,6 +1,6 @@
 import type { Board } from "./board.js";
-import { resolveRules, type PuzzleRules } from "./rules.js";
-import { shapeOrientations } from "./shapes.js";
+import { resolveRules, type PuzzleRules, type ResolvedRules } from "./rules.js";
+import { shapeOrientations, type ShapeDef } from "./shapes.js";
 
 export interface SolvedRegion {
   readonly cells: readonly number[];
@@ -23,9 +23,9 @@ function shuffle<T>(items: T[], random: () => number): T[] {
   return result;
 }
 
-function placementsCoveringCell(
+function shapePlacementsCoveringCell(
   board: Board,
-  shapes: ReturnType<typeof resolveRules>["shapes"],
+  shapes: readonly ShapeDef[],
   targetCell: number,
 ): Placement[] {
   const targetRow = board.rowOf(targetCell);
@@ -53,6 +53,101 @@ function placementsCoveringCell(
     }
   }
   return placements;
+}
+
+const SYMBOL_REGION_SHAPE_NAME = "region";
+
+function isFixedWall(board: Board, a: number, b: number): boolean {
+  const edge = board.getEdge(a, b);
+  return edge.fixed && edge.wall;
+}
+
+/**
+ * Enumerates every connected set of cells containing `root` that satisfies the
+ * "exactly one of each symbol" constraint (extra unsymboled cells may tag along).
+ * Uses the standard include/exclude-on-the-smallest-boundary-cell recursion so each
+ * connected subset containing `root` is visited exactly once, instead of growing
+ * region-by-region and deduping afterwards (which revisits the same subset via every
+ * possible growth order).
+ */
+function symbolPlacementsCoveringCell(
+  board: Board,
+  cellSymbols: ReadonlyMap<number, number>,
+  symbolCount: number,
+  root: number,
+): Placement[] {
+  const results: Placement[] = [];
+
+  function isComplete(counts: ReadonlyMap<number, number>): boolean {
+    if (counts.size !== symbolCount) return false;
+    for (const count of counts.values()) if (count !== 1) return false;
+    return true;
+  }
+
+  function boundaryCandidates(included: ReadonlySet<number>, excluded: ReadonlySet<number>): number[] {
+    const candidates: number[] = [];
+    for (const cell of included) {
+      for (const neighbor of board.neighbors(cell)) {
+        if (included.has(neighbor) || excluded.has(neighbor)) continue;
+        if (isFixedWall(board, cell, neighbor)) continue;
+        if (!candidates.includes(neighbor)) candidates.push(neighbor);
+      }
+    }
+    return candidates;
+  }
+
+  // `visit` is called exactly once per newly-formed `included` set (so it emits at
+  // most once per set). `decide` only walks the exclude-branch of the frontier - it
+  // never changes `included`, so it must never re-emit; it only ever recurses into
+  // `visit` when a pivot actually gets included.
+  function visit(
+    included: ReadonlySet<number>,
+    excluded: ReadonlySet<number>,
+    counts: ReadonlyMap<number, number>,
+  ): void {
+    if (isComplete(counts)) {
+      results.push({ cells: [...included], shapeName: SYMBOL_REGION_SHAPE_NAME });
+    }
+    decide(included, excluded, counts);
+  }
+
+  function decide(
+    included: ReadonlySet<number>,
+    excluded: ReadonlySet<number>,
+    counts: ReadonlyMap<number, number>,
+  ): void {
+    const candidates = boundaryCandidates(included, excluded);
+    if (candidates.length === 0) return;
+    candidates.sort((a, b) => a - b);
+    const pivot = candidates[0]!;
+    const pivotSymbol = cellSymbols.get(pivot);
+
+    if (pivotSymbol === undefined || !counts.has(pivotSymbol)) {
+      const nextIncluded = new Set(included);
+      nextIncluded.add(pivot);
+      const nextCounts = new Map(counts);
+      if (pivotSymbol !== undefined) nextCounts.set(pivotSymbol, 1);
+      visit(nextIncluded, excluded, nextCounts);
+    }
+
+    const nextExcluded = new Set(excluded);
+    nextExcluded.add(pivot);
+    decide(included, nextExcluded, counts);
+  }
+
+  const rootSymbol = cellSymbols.get(root);
+  const initialCounts = new Map<number, number>();
+  if (rootSymbol !== undefined) initialCounts.set(rootSymbol, 1);
+  visit(new Set([root]), new Set(), initialCounts);
+
+  return results;
+}
+
+function placementsCoveringCell(board: Board, resolved: ResolvedRules, targetCell: number): Placement[] {
+  if (resolved.mode === "symbols") {
+    return symbolPlacementsCoveringCell(board, resolved.cellSymbols, resolved.symbolCount, targetCell);
+  }
+  return shapePlacementsCoveringCell(board, resolved.shapes, targetCell);
 }
 
 export interface SolveOptions {
@@ -121,7 +216,7 @@ export function solve(board: Board, rules: PuzzleRules, options: SolveOptions = 
       );
       return;
     }
-    let candidates = placementsCoveringCell(board, resolved.shapes, cell);
+    let candidates = placementsCoveringCell(board, resolved, cell);
     if (options.random) candidates = shuffle(candidates, options.random);
     for (const placement of candidates) {
       if (solutions.length >= limit) return;
