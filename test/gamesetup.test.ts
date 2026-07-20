@@ -5,7 +5,7 @@ import { solve } from "../src/solver.js";
 import { validatePuzzle } from "../src/validate.js";
 
 describe("createRandomGame", () => {
-  it.each<Difficulty>(["pequeno", "medio", "grande"])(
+  it.each<Difficulty>(["small", "medium", "large", "extreme"])(
     "produces a valid, uniquely-solvable game for difficulty=%s",
     (difficulty) => {
       const { puzzle, activeRules } = createRandomGame({ difficulty, random: mulberry32(7) });
@@ -17,8 +17,8 @@ describe("createRandomGame", () => {
   );
 
   it("is deterministic for a given seed", () => {
-    const a = createRandomGame({ difficulty: "pequeno", random: mulberry32(99) });
-    const b = createRandomGame({ difficulty: "pequeno", random: mulberry32(99) });
+    const a = createRandomGame({ difficulty: "small", random: mulberry32(99) });
+    const b = createRandomGame({ difficulty: "small", random: mulberry32(99) });
     expect(a.activeRules).toEqual(b.activeRules);
     expect(a.puzzle.fixedEdges).toEqual(b.puzzle.fixedEdges);
   });
@@ -26,7 +26,7 @@ describe("createRandomGame", () => {
   it("uses an irregular (non-rectangular) board shape at least some of the time", () => {
     let sawIrregular = false;
     for (let seed = 0; seed < 15; seed++) {
-      const { puzzle } = createRandomGame({ difficulty: "medio", random: mulberry32(seed) });
+      const { puzzle } = createRandomGame({ difficulty: "medium", random: mulberry32(seed) });
       const mask = puzzle.activeMask;
       if (mask && mask.some((active) => !active)) {
         sawIrregular = true;

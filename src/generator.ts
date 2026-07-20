@@ -41,7 +41,7 @@ export function generatePuzzle(options: GenerateOptions): GeneratedPuzzle {
   const blank = new Board(width, height, activeMask);
   const [found] = solve(blank, rules, { limit: 1, random });
   if (!found) {
-    throw new Error(`Nenhuma partição válida encontrada para este tabuleiro`);
+    throw new Error(`No valid partition found for this board`);
   }
 
   const usedShapeNames = new Set(found.map((region) => region.shapeName));

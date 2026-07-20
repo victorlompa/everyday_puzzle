@@ -127,7 +127,7 @@ export function BoardGrid({ board, cellGroup, violatingCells, onPaint, onSeal }:
             }}
             onMouseDown={(e) => handleMouseDown(id, e)}
             onMouseEnter={() => continuePaint(id)}
-            title={`celula ${id}`}
+            title={`cell ${id}`}
           >
             <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: top.thickness, ...top.style }} />
             <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: bottom.thickness, ...bottom.style }} />

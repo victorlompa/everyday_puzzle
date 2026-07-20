@@ -37,7 +37,7 @@ export class ArtisanSession {
     if (this.draft.length > 0) {
       const touchesDraft = this.draft.some((cell) => this.board.areAdjacent(cell, cellId));
       if (!touchesDraft) {
-        throw new Error("A celula precisa ser adjacente a peca sendo desenhada");
+        throw new Error("Cell must be adjacent to the piece being drawn");
       }
     }
     this.draft.push(cellId);
@@ -53,7 +53,7 @@ export class ArtisanSession {
 
   closeWalls(): readonly number[] {
     if (this.draft.length === 0) {
-      throw new Error("Nao ha peca em desenho para fechar");
+      throw new Error("No piece being drawn to close");
     }
     const draftSet = new Set(this.draft);
     for (const cellId of this.draft) {

@@ -7,9 +7,10 @@ import { RulesPanel } from "./RulesPanel";
 import { usePaintSession } from "./usePaintSession";
 
 const BLANK_DIMENSIONS: Record<Difficulty, { width: number; height: number }> = {
-  pequeno: { width: 4, height: 3 },
-  medio: { width: 5, height: 4 },
-  grande: { width: 6, height: 6 },
+  small: { width: 4, height: 3 },
+  medium: { width: 5, height: 4 },
+  large: { width: 6, height: 6 },
+  extreme: { width: 8, height: 7 },
 };
 
 type Tool = { kind: "color"; index: number } | { kind: "erase-color" } | { kind: "erase-walls" };
@@ -23,7 +24,7 @@ function regionColorMap(game: RandomGame): Map<number, number> {
 }
 
 export default function App() {
-  const [difficulty, setDifficulty] = useState<Difficulty>("pequeno");
+  const [difficulty, setDifficulty] = useState<Difficulty>("small");
   const [tool, setTool] = useState<Tool>({ kind: "color", index: 0 });
   const [generated, setGenerated] = useState<RandomGame | null>(null);
   const [viewingSolution, setViewingSolution] = useState(false);
@@ -31,8 +32,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
 
   const session = usePaintSession({
-    width: BLANK_DIMENSIONS.pequeno.width,
-    height: BLANK_DIMENSIONS.pequeno.height,
+    width: BLANK_DIMENSIONS.small.width,
+    height: BLANK_DIMENSIONS.small.height,
     activeMask: undefined,
     rules: { sizeBounds: { min: 1, max: 5 } },
   });
@@ -92,49 +93,50 @@ export default function App() {
     const solutions = solve(session.board, session.rules, { limit: 2 });
     setUniqueCheck(
       solutions.length === 0
-        ? "Nenhuma solucao possivel com o que foi pintado - ha uma contradicao."
+        ? "No solution possible with what's painted so far - there's a contradiction."
         : solutions.length === 1
-          ? "Solucao unica confirmada - so existe um jeito de completar este tabuleiro."
-          : "Mais de uma solucao possivel a partir daqui.",
+          ? "Unique solution confirmed - there's only one way to complete this board."
+          : "More than one solution is possible from here.",
     );
   };
 
   return (
     <div className="app">
-      <h1>The Artisan of Glimmith - editor base</h1>
+      <h1>The Artisan of Glimmith - base editor</h1>
 
       <section className="panel">
-        <h2>Tabuleiro</h2>
+        <h2>Board</h2>
         <div className="row">
           <label>
-            Tamanho
+            Size
             <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}>
-              <option value="pequeno">Pequeno</option>
-              <option value="medio">Medio</option>
-              <option value="grande">Grande</option>
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+              <option value="extreme">Extreme</option>
             </select>
           </label>
-          <button onClick={startBlankBoard}>Novo tabuleiro em branco</button>
+          <button onClick={startBlankBoard}>New blank board</button>
           <button onClick={generateRandomPuzzle} disabled={busy}>
-            {busy ? "Gerando..." : "Gerar puzzle aleatorio"}
+            {busy ? "Generating..." : "Generate random puzzle"}
           </button>
           {generated && (
             <button onClick={toggleSolutionView}>
-              {viewingSolution ? "Ver tabuleiro do jogador" : "Ver solucao"}
+              {viewingSolution ? "View player board" : "View solution"}
             </button>
           )}
         </div>
       </section>
 
       <section className="panel">
-        <h2>Pintar pecas</h2>
+        <h2>Paint pieces</h2>
         <div className="paint-columns">
           <div className="color-column">
             <p className="hint-text">
-              Escolha uma cor e clique (ou clique e arraste) pra pintar celulas - isso so desenha a
-              peca, sem mexer em paredes. Ctrl+click numa celula pintada fecha as paredes ao redor
-              so daquela peca. Use o apagador pra desfazer uma celula sem mexer no resto, ou a
-              ferramenta de apagar paredes pra abrir as paredes ao redor de uma celula.
+              Pick a color and click (or click and drag) to paint cells - this only draws the
+              piece, without touching walls. Ctrl+click on a painted cell closes the walls around
+              just that piece. Use the eraser to undo a single cell without affecting the rest, or
+              the wall-erasing tool to open the walls around a cell.
             </p>
             <div className="color-grid">
               {PALETTE.slice(0, 4).map((color, i) => (
@@ -149,7 +151,7 @@ export default function App() {
               <button
                 className={`swatch eraser ${tool.kind === "erase-color" ? "selected" : ""}`}
                 onClick={() => setTool({ kind: "erase-color" })}
-                title="Apagar cor da celula"
+                title="Erase cell color"
               >
                 X
               </button>
@@ -167,7 +169,7 @@ export default function App() {
               className={`wall-eraser-tool ${tool.kind === "erase-walls" ? "selected" : ""}`}
               onClick={() => setTool({ kind: "erase-walls" })}
             >
-              Apagar paredes
+              Erase walls
             </button>
             {session.lastError && <p className="error-banner">{session.lastError}</p>}
           </div>
@@ -190,13 +192,13 @@ export default function App() {
         <h2>Debug</h2>
         {generated && (
           <p className="hint-text">
-            Tentativas de geracao ate achar um puzzle valido: {generated.attempts}
+            Generation attempts until a valid puzzle was found: {generated.attempts}
           </p>
         )}
         <p>
           {session.validation.valid
-            ? "Tabuleiro valido ate agora."
-            : `${session.validation.errors.length} problema(s) encontrado(s):`}
+            ? "Board valid so far."
+            : `${session.validation.errors.length} problem(s) found:`}
         </p>
         {!session.validation.valid && (
           <ul>
@@ -205,7 +207,7 @@ export default function App() {
             ))}
           </ul>
         )}
-        <button onClick={checkUniqueSolution}>Checar solucao unica</button>
+        <button onClick={checkUniqueSolution}>Check unique solution</button>
         {uniqueCheck && <p>{uniqueCheck}</p>}
       </section>
     </div>

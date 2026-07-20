@@ -28,7 +28,7 @@ describe("validatePuzzle", () => {
     board.setWall(4, 5, true);
     const result = validatePuzzle(board, { catalog: DEFAULT_CATALOG });
     expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("identicas"))).toBe(true);
+    expect(result.errors.some((e) => e.includes("Identical"))).toBe(true);
   });
 
   it("allows two identical shapes glued together when the rule is disabled", () => {

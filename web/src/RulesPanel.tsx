@@ -18,7 +18,7 @@ function AdjacencyExample() {
         <div style={{ position: "absolute", left: size - 1.5, top: 0, bottom: 0, width: 3, backgroundImage: HATCH_BACKGROUND }} />
       </div>
       <span style={{ fontSize: 20 }}>❌</span>
-      <span className="hint-text">duas pecas iguais (aqui, dominos verticais) encostando</span>
+      <span className="hint-text">two identical pieces touching</span>
     </div>
   );
 }
@@ -29,10 +29,10 @@ export function RulesPanel({ rules }: RulesPanelProps) {
 
   return (
     <div className="rules-panel">
-      <h3>Pecas permitidas</h3>
+      <h3>Allowed pieces</h3>
       {isFreeform ? (
         <p className="hint-text">
-          Qualquer formato conectado de {rules.sizeBounds!.min} a {rules.sizeBounds!.max} celulas
+          Any connected shape from {rules.sizeBounds!.min} to {rules.sizeBounds!.max} cells
         </p>
       ) : (
         <div className="shape-list">
@@ -47,15 +47,15 @@ export function RulesPanel({ rules }: RulesPanelProps) {
 
       {resolved.forbidIdenticalAdjacent && (
         <>
-          <h3>Pecas iguais nao podem se encostar</h3>
+          <h3>Identical pieces can't touch</h3>
           <AdjacencyExample />
         </>
       )}
 
       {resolved.hints.size > 0 && (
         <>
-          <h3>Pistas</h3>
-          <p className="hint-text">{resolved.hints.size} celula(s) ja mostram qual peca as cobre</p>
+          <h3>Hints</h3>
+          <p className="hint-text">{resolved.hints.size} cell(s) already show which piece covers them</p>
         </>
       )}
     </div>

@@ -19,20 +19,20 @@ function showPuzzle(title: string, puzzle: ReturnType<typeof generatePuzzle>) {
   }
   console.log(`\n=== ${title} (${puzzle.width}x${puzzle.height}) ===`);
 
-  console.log("\nSolucao de referencia (1 letra = 1 peca):");
+  console.log("\nReference solution (1 letter = 1 piece):");
   console.log(renderBoard(puzzle.solution, (cell) => cellLabel.get(cell) ?? "?"));
 
   console.log(
-    `\nArestas fixadas (givens): ${puzzle.fixedEdges.length} + ${puzzle.hints.size} pista(s) de celula`,
+    `\nFixed edges (givens): ${puzzle.fixedEdges.length} + ${puzzle.hints.size} cell hint(s)`,
   );
   if (puzzle.hints.size > 0) {
     console.log(
-      "Pistas:",
-      [...puzzle.hints.entries()].map(([cell, shape]) => `celula ${cell} = ${shape}`).join(", "),
+      "Hints:",
+      [...puzzle.hints.entries()].map(([cell, shape]) => `cell ${cell} = ${shape}`).join(", "),
     );
   }
 
-  console.log("\nTabuleiro do jogador (givens + pistas aparecem, o resto e' pra deduzir):");
+  console.log("\nPlayer board (givens + hints shown, the rest is for you to deduce):");
   console.log(
     renderBoard(puzzle.player, (cell) => {
       const hintShape = puzzle.hints.get(cell);
@@ -42,11 +42,11 @@ function showPuzzle(title: string, puzzle: ReturnType<typeof generatePuzzle>) {
   );
 
   const found = solve(puzzle.player, puzzle.rules, { limit: 2 });
-  console.log(`\nSolucoes encontradas a partir dos givens: ${found.length} (1 = unica, confirma o puzzle)`);
+  console.log(`\nSolutions found from the givens: ${found.length} (1 = unique, confirms the puzzle)`);
 }
 
 showPuzzle(
-  "Catalogo classico (I3, I4, O, T, L)",
+  "Classic catalog (I3, I4, O, T, L)",
   generatePuzzle({
     width: 5,
     height: 3,
@@ -56,7 +56,7 @@ showPuzzle(
 );
 
 showPuzzle(
-  "Formato livre, tamanho 3 a 5, com 1 pista",
+  "Free-form shape, size 3 to 5, with 1 hint",
   generatePuzzle({
     width: 5,
     height: 4,
@@ -67,8 +67,8 @@ showPuzzle(
 );
 
 const { puzzle: randomGame, activeRules } = createRandomGame({
-  difficulty: "medio",
+  difficulty: "medium",
   random: mulberry32(3),
 });
-console.log("\nRegras deste jogo:", activeRules);
-showPuzzle("Jogo aleatorio (formato irregular, dificuldade media)", randomGame);
+console.log("\nRules for this game:", activeRules);
+showPuzzle("Random game (irregular shape, medium difficulty)", randomGame);

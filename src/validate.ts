@@ -29,13 +29,13 @@ export function validatePuzzle(board: Board, rules: PuzzleRules): ValidationResu
     const violations: string[] = [];
     const shapeName = resolved.catalog.match(toOffsets(board, region.cells));
     if (shapeName === null) {
-      violations.push(`Peca de ${region.cells.length} celula(s) nao corresponde a nenhum formato permitido`);
+      violations.push(`Piece of ${region.cells.length} cell(s) doesn't match any allowed shape`);
     }
     for (const cell of region.cells) {
       const hint = resolved.hints.get(cell);
       if (hint !== undefined && hint !== shapeName) {
         violations.push(
-          `Celula ${cell} exige a peca "${hint}", mas a peca encontrada e "${shapeName ?? "desconhecida"}"`,
+          `Cell ${cell} requires piece "${hint}", but the piece found is "${shapeName ?? "unknown"}"`,
         );
       }
     }
@@ -59,7 +59,7 @@ export function validatePuzzle(board: Board, rules: PuzzleRules): ValidationResu
         const a = results[regionIndex]!;
         const b = results[neighborRegion]!;
         if (a.shapeName !== null && a.shapeName === b.shapeName) {
-          const message = `Pecas identicas (${a.shapeName}) coladas`;
+          const message = `Identical pieces (${a.shapeName}) touching`;
           (a.violations as string[]).push(message);
           (b.violations as string[]).push(message);
         }
@@ -85,7 +85,7 @@ export function evaluateDraft(
     if (hint !== undefined) hintNames.add(hint);
   }
   if (hintNames.size > 1) {
-    return [`Celula com pistas conflitantes: ${[...hintNames].join(", ")}`];
+    return [`Cell has conflicting hints: ${[...hintNames].join(", ")}`];
   }
 
   const allowedShapes =
@@ -93,7 +93,7 @@ export function evaluateDraft(
 
   const offsets = draftCells.map((id): Offset => [board.rowOf(id), board.colOf(id)]);
   if (!canBecomeValidPiece(offsets, allowedShapes)) {
-    return [`Essas ${draftCells.length} celulas nao podem formar nenhuma peca valida`];
+    return [`These ${draftCells.length} cells can't form any valid piece`];
   }
   return [];
 }

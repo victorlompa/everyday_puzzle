@@ -4,12 +4,13 @@ import { generatePuzzle, type GeneratedPuzzle } from "./generator.js";
 import type { PuzzleRules } from "./rules.js";
 import type { ShapeDef } from "./shapes.js";
 
-export type Difficulty = "pequeno" | "medio" | "grande";
+export type Difficulty = "small" | "medium" | "large" | "extreme";
 
-const DIFFICULTY_CELL_COUNT: Record<Difficulty, number> = {
-  pequeno: 12,
-  medio: 20,
-  grande: 32,
+const DIFFICULTY_CELL_COUNT: Record<Difficulty, [number, number]> = {
+  small: [10, 15],
+  medium: [16, 25],
+  large: [26, 32],
+  extreme: [33, 50],
 };
 
 const MAX_ATTEMPTS = 30;
@@ -23,6 +24,10 @@ export interface RandomGame {
   readonly puzzle: GeneratedPuzzle;
   readonly activeRules: readonly string[];
   readonly attempts: number;
+}
+
+function getRandomFloat(min: number, max: number, random: () => number): number {
+  return random() * (max - min) + min;
 }
 
 function shuffle<T>(items: readonly T[], random: () => number): T[] {
@@ -72,18 +77,19 @@ function attemptRandomGame(targetCells: number, random: () => number): Omit<Rand
   const activeRules: string[] = [];
   activeRules.push(
     puzzle.rules.catalog
-      ? `pecas permitidas: ${puzzle.rules.catalog.map((s) => s.name).join(", ")}`
-      : `qualquer peca de ${puzzle.rules.sizeBounds!.min} a ${puzzle.rules.sizeBounds!.max} celulas`,
+      ? `allowed pieces: ${puzzle.rules.catalog.map((s) => s.name).join(", ")}`
+      : `any piece from ${puzzle.rules.sizeBounds!.min} to ${puzzle.rules.sizeBounds!.max} cells`,
   );
-  if (forbidIdenticalAdjacent) activeRules.push("pecas iguais nao podem se encostar");
-  if (hintCount > 0) activeRules.push(`${hintCount} pista(s) de peca revelada(s)`);
+  if (forbidIdenticalAdjacent) activeRules.push("identical pieces can't touch");
+  if (hintCount > 0) activeRules.push(`${hintCount} piece hint(s) revealed`);
 
   return { puzzle, activeRules };
 }
 
 export function createRandomGame(options: RandomGameOptions): RandomGame {
   const random = options.random ?? Math.random;
-  const targetCells = DIFFICULTY_CELL_COUNT[options.difficulty];
+  const [min, max] = DIFFICULTY_CELL_COUNT[options.difficulty];
+  const targetCells = Math.floor(getRandomFloat(min, max, random));
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -95,7 +101,7 @@ export function createRandomGame(options: RandomGameOptions): RandomGame {
     }
   }
   throw new Error(
-    `Nao foi possivel gerar um jogo apos ${MAX_ATTEMPTS} tentativas: ${
+    `Could not generate a game after ${MAX_ATTEMPTS} attempts: ${
       lastError instanceof Error ? lastError.message : String(lastError)
     }`,
   );

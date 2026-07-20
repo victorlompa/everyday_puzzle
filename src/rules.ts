@@ -21,12 +21,12 @@ export function resolveRules(rules: PuzzleRules): ResolvedRules {
     rules.catalog ??
     (rules.sizeBounds ? sizeRangeCatalog(rules.sizeBounds.min, rules.sizeBounds.max) : undefined);
   if (!shapes || shapes.length === 0) {
-    throw new Error("PuzzleRules precisa de 'catalog' ou 'sizeBounds' com ao menos um formato");
+    throw new Error("PuzzleRules needs 'catalog' or 'sizeBounds' with at least one shape");
   }
   const hints = rules.hints ?? new Map();
   for (const shapeName of hints.values()) {
     if (!shapes.some((s) => s.name === shapeName)) {
-      throw new Error(`Pista aponta para uma peça "${shapeName}" que não existe no catálogo`);
+      throw new Error(`Hint points to a piece "${shapeName}" that doesn't exist in the catalog`);
     }
   }
   return {
