@@ -1,6 +1,8 @@
 import { ArtisanSession, connectedDrawOrder } from "./artisan.js";
 import { Board } from "./board.js";
+import { FULL_CATALOG } from "./fullCatalog.js";
 import { resolveRules, type PuzzleRules } from "./rules.js";
+import { canonicalKey, type Offset } from "./shapes.js";
 import { solve, type Solution } from "./solver.js";
 
 export interface GenerateOptions {
@@ -9,7 +11,7 @@ export interface GenerateOptions {
   readonly activeMask?: readonly boolean[];
   readonly rules: PuzzleRules;
   readonly random?: () => number;
-  readonly hintCount?: number;
+  readonly shapeCellCount?: number;
 }
 
 export interface GeneratedPuzzle {
@@ -21,7 +23,7 @@ export interface GeneratedPuzzle {
   readonly solutionRegions: Solution;
   readonly player: Board;
   readonly fixedEdges: ReadonlyArray<readonly [number, number]>;
-  readonly hints: ReadonlyMap<number, string>;
+  readonly shapeCells: ReadonlyMap<number, string>;
 }
 
 function shuffle<T>(items: readonly T[], random: () => number): T[] {
@@ -56,14 +58,27 @@ export function generatePuzzle(options: GenerateOptions): GeneratedPuzzle {
     artisan.closeWalls();
   }
 
-  const hintCount = Math.min(options.hintCount ?? 0, found.length);
-  const hintRegions = shuffle(found, random).slice(0, hintCount);
-  const hints = new Map<number, string>();
-  for (const region of hintRegions) {
-    const cell = shuffle(region.cells, random)[0]!;
-    hints.set(cell, region.shapeName);
+  // Name each found region against the active shape universe, so free-growth
+  // ("symbols"-only) regions - whose solver-assigned shapeName is just a "region"
+  // placeholder - can still be pinned via shapeCells when they happen to match a
+  // named shape. Regions bigger than anything in the universe (only possible in
+  // free-growth mode) simply aren't eligible for pinning.
+  const shapeUniverse = resolveRules(necessaryRules).shapes ?? FULL_CATALOG;
+  function shapeNameFor(region: Solution[number]): string | null {
+    const offsets = region.cells.map((c): Offset => [solution.rowOf(c), solution.colOf(c)]);
+    const key = canonicalKey(offsets);
+    return shapeUniverse.find((s) => canonicalKey(s.cells) === key)?.name ?? null;
   }
-  const rulesWithHints: PuzzleRules = { ...necessaryRules, hints };
+
+  const eligibleForPin = found.filter((r) => shapeNameFor(r) !== null);
+  const shapeCellCount = Math.min(options.shapeCellCount ?? 0, eligibleForPin.length);
+  const pinRegions = shuffle(eligibleForPin, random).slice(0, shapeCellCount);
+  const shapeCells = new Map<number, string>();
+  for (const region of pinRegions) {
+    const cell = shuffle(region.cells, random)[0]!;
+    shapeCells.set(cell, shapeNameFor(region)!);
+  }
+  const rulesWithShapeCells: PuzzleRules = { ...necessaryRules, shapeCells };
 
   const allEdges: Array<[number, number]> = [];
   for (const cell of solution.allCellIds()) {
@@ -81,7 +96,7 @@ export function generatePuzzle(options: GenerateOptions): GeneratedPuzzle {
   let fixedEdges = allEdges;
   for (const edge of shuffle(allEdges, random)) {
     const candidate = fixedEdges.filter((e) => e !== edge);
-    if (solve(buildTrial(candidate), rulesWithHints, { limit: 2 }).length === 1) {
+    if (solve(buildTrial(candidate), rulesWithShapeCells, { limit: 2 }).length === 1) {
       fixedEdges = candidate;
     }
   }
@@ -92,11 +107,11 @@ export function generatePuzzle(options: GenerateOptions): GeneratedPuzzle {
     width,
     height,
     activeMask,
-    rules: rulesWithHints,
+    rules: rulesWithShapeCells,
     solution,
     solutionRegions: found,
     player,
     fixedEdges,
-    hints,
+    shapeCells,
   };
 }

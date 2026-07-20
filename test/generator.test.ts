@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Board } from "../src/board.js";
 import { FULL_CATALOG } from "../src/fullCatalog.js";
 import { generatePuzzle } from "../src/generator.js";
 import { mulberry32 } from "../src/random.js";
@@ -18,16 +19,16 @@ describe("generatePuzzle", () => {
     expect(solve(puzzle.player, puzzle.rules, { limit: 2 })).toHaveLength(1);
   });
 
-  it("reveals the requested number of cell hints", () => {
+  it("pins the requested number of shapeCells", () => {
     const puzzle = generatePuzzle({
       width: 5,
       height: 3,
       rules: { sizeBounds: { min: 3, max: 4 } },
       random: mulberry32(2),
-      hintCount: 2,
+      shapeCellCount: 2,
     });
-    expect(puzzle.hints.size).toBe(2);
-    for (const [cell, shapeName] of puzzle.hints) {
+    expect(puzzle.shapeCells.size).toBe(2);
+    for (const [cell, shapeName] of puzzle.shapeCells) {
       const region = puzzle.solutionRegions.find((r) => r.cells.includes(cell));
       expect(region?.shapeName).toBe(shapeName);
     }
@@ -75,6 +76,32 @@ describe("generatePuzzle", () => {
       const symbolsInRegion = region.cells.filter((c) => cellSymbols.has(c));
       expect(symbolsInRegion).toHaveLength(2);
     }
+  });
+
+  it("generates a valid, uniquely-solvable puzzle combining sizeBounds + symbols.count 1 + shapeCells", () => {
+    // Seed a symbol assignment the same way gamesetup.ts does: solve the blank board
+    // with just the shape rule, then mark 1 cell per found region.
+    const shapeRule = { sizeBounds: { min: 3, max: 5 } } as const;
+    const seedRandom = mulberry32(4);
+    const [seedSolution] = solve(new Board(5, 4), shapeRule, { limit: 1, random: seedRandom });
+    const cellSymbols = new Map<number, number>();
+    for (const region of seedSolution!) cellSymbols.set(region.cells[0]!, 0);
+
+    const puzzle = generatePuzzle({
+      width: 5,
+      height: 4,
+      rules: { ...shapeRule, symbols: { count: 1, cellSymbols } },
+      random: mulberry32(4),
+      shapeCellCount: 1,
+    });
+
+    expect(validatePuzzle(puzzle.solution, puzzle.rules).valid).toBe(true);
+    expect(solve(puzzle.player, puzzle.rules, { limit: 2 })).toHaveLength(1);
+    for (const region of puzzle.solutionRegions) {
+      const symbolsInRegion = region.cells.filter((c) => puzzle.rules.symbols!.cellSymbols.has(c));
+      expect(symbolsInRegion).toHaveLength(1);
+    }
+    expect(puzzle.shapeCells.size).toBe(1);
   });
 
   it("narrows a hand-picked catalog down to only the shapes actually used in the solution", () => {

@@ -14,9 +14,14 @@ export interface BoardGridProps {
   readonly violatingCells: ReadonlySet<number>;
   readonly shapeCellOverlay?: ReadonlyMap<number, readonly Offset[]>;
   readonly symbolOverlay?: ReadonlyMap<number, number>;
+  /** When set, hovering an edge toggles just that one wall instead of painting the cell. */
+  readonly wallTool?: "add" | "erase";
   readonly onPaint: (cellId: number) => void;
   readonly onSeal: (cellId: number) => void;
+  readonly onEdgeClick?: (cellId: number, neighborId: number) => void;
 }
+
+const EDGE_HIT_SIZE = 12;
 
 interface EdgeVisual {
   readonly thickness: number;
@@ -41,8 +46,10 @@ export function BoardGrid({
   violatingCells,
   shapeCellOverlay,
   symbolOverlay,
+  wallTool,
   onPaint,
   onSeal,
+  onEdgeClick,
 }: BoardGridProps) {
   const [isPainting, setIsPainting] = useState(false);
 
@@ -60,6 +67,7 @@ export function BoardGrid({
   const handleMouseDown = (cellId: number, e: MouseEvent) => {
     e.preventDefault();
     if (!board.isActive(cellId)) return;
+    if (wallTool) return; // interior clicks do nothing while a wall tool is active - only edges act
     if (e.ctrlKey || e.metaKey) {
       onSeal(cellId);
       return;
@@ -120,6 +128,29 @@ export function BoardGrid({
         const left = edgeFor(leftId);
         const right = edgeFor(rightId);
 
+        const edgeHitbox = (neighborId: number, style: CSSProperties) => {
+          const clickable = !!wallTool && neighborId !== -1 && board.isActive(neighborId);
+          return (
+            <div
+              style={{
+                position: "absolute",
+                ...style,
+                cursor: clickable ? "pointer" : undefined,
+                pointerEvents: clickable ? "auto" : "none",
+              }}
+              onMouseDown={
+                clickable
+                  ? (e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onEdgeClick?.(id, neighborId);
+                    }
+                  : undefined
+              }
+            />
+          );
+        };
+
         return (
           <div
             key={id}
@@ -128,7 +159,7 @@ export function BoardGrid({
               width: CELL_SIZE,
               height: CELL_SIZE,
               background: fill,
-              cursor: "pointer",
+              cursor: wallTool ? "default" : "pointer",
               userSelect: "none",
               display: "flex",
               alignItems: "center",
@@ -141,10 +172,18 @@ export function BoardGrid({
             onMouseEnter={() => continuePaint(id)}
             title={`cell ${id}`}
           >
-            <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: top.thickness, ...top.style }} />
-            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: bottom.thickness, ...bottom.style }} />
-            <div style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: left.thickness, ...left.style }} />
-            <div style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: right.thickness, ...right.style }} />
+            <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: top.thickness, ...top.style, pointerEvents: "none" }} />
+            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: bottom.thickness, ...bottom.style, pointerEvents: "none" }} />
+            <div style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: left.thickness, ...left.style, pointerEvents: "none" }} />
+            <div style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: right.thickness, ...right.style, pointerEvents: "none" }} />
+            {wallTool && (
+              <>
+                {edgeHitbox(topId, { top: 0, left: 0, right: 0, height: EDGE_HIT_SIZE })}
+                {edgeHitbox(bottomId, { bottom: 0, left: 0, right: 0, height: EDGE_HIT_SIZE })}
+                {edgeHitbox(leftId, { top: 0, bottom: 0, left: 0, width: EDGE_HIT_SIZE })}
+                {edgeHitbox(rightId, { top: 0, bottom: 0, right: 0, width: EDGE_HIT_SIZE })}
+              </>
+            )}
             {shapeCellOverlay?.get(id) && (
               <div
                 style={{

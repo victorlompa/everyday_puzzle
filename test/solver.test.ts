@@ -33,20 +33,20 @@ describe("solve", () => {
     expect(solutions).toHaveLength(2);
   });
 
-  it("a cell hint narrows down which of several valid tilings is kept", () => {
+  it("a shapeCells pin narrows down which of several valid tilings is kept", () => {
     const board = new Board(7, 1);
-    const withoutHint = solve(board, { catalog: DEFAULT_CATALOG });
-    expect(withoutHint).toHaveLength(2);
+    const withoutPin = solve(board, { catalog: DEFAULT_CATALOG });
+    expect(withoutPin).toHaveLength(2);
 
-    const withHint = solve(board, { catalog: DEFAULT_CATALOG, hints: new Map([[0, "I4"]]) });
-    expect(withHint).toHaveLength(1);
-    const regionOfCell0 = withHint[0]!.find((r) => r.cells.includes(0));
+    const withPin = solve(board, { catalog: DEFAULT_CATALOG, shapeCells: new Map([[0, "I4"]]) });
+    expect(withPin).toHaveLength(1);
+    const regionOfCell0 = withPin[0]!.find((r) => r.cells.includes(0));
     expect(regionOfCell0?.shapeName).toBe("I4");
   });
 
-  it("a cell hint that can never fit eliminates every solution", () => {
+  it("a shapeCells pin that can never fit eliminates every solution", () => {
     const board = new Board(7, 1);
-    const solutions = solve(board, { catalog: DEFAULT_CATALOG, hints: new Map([[0, "O"]]) });
+    const solutions = solve(board, { catalog: DEFAULT_CATALOG, shapeCells: new Map([[0, "O"]]) });
     expect(solutions).toHaveLength(0);
   });
 
@@ -80,7 +80,11 @@ describe("solve - symbols rule", () => {
       [3, 0],
       [4, 1],
     ]);
-    const solutions = solve(board, { symbols: { count: 2, cellSymbols } }, { limit: 10 });
+    const solutions = solve(
+      board,
+      { symbols: { count: 2, cellSymbols }, forbidIdenticalAdjacent: false },
+      { limit: 10 },
+    );
 
     const normalize = (solution: (typeof solutions)[number]) =>
       solution
@@ -133,10 +137,75 @@ describe("solve - symbols rule", () => {
     expect(solutions.some((s) => s.some((r) => r.cells.includes(0) && r.cells.includes(1)))).toBe(false);
   });
 
-  it("rejects combining symbols with a catalog or sizeBounds", () => {
+});
+
+describe("solve - combined rules", () => {
+  it("throws when neither a shape rule nor symbols is given", () => {
     const board = new Board(2, 2);
-    expect(() =>
-      solve(board, { symbols: { count: 1, cellSymbols: new Map() }, sizeBounds: { min: 1, max: 4 } }),
-    ).toThrow();
+    expect(() => solve(board, {})).toThrow();
+  });
+
+  it("combines sizeBounds with symbols.count === 1: every piece is sized per the range and has exactly one marked cell", () => {
+    // 6-cell board split into two size-3 pieces, one marked cell each.
+    const board = new Board(3, 2);
+    const cellSymbols = new Map([
+      [0, 0],
+      [3, 0],
+    ]);
+    const solutions = solve(
+      board,
+      { sizeBounds: { min: 3, max: 3 }, symbols: { count: 1, cellSymbols }, forbidIdenticalAdjacent: false },
+      { limit: 10 },
+    );
+    expect(solutions.length).toBeGreaterThan(0);
+    for (const solution of solutions) {
+      expect(solution).toHaveLength(2);
+      for (const region of solution) {
+        expect(region.cells).toHaveLength(3);
+        const marked = region.cells.filter((c) => cellSymbols.has(c));
+        expect(marked).toHaveLength(1);
+      }
+    }
+  });
+
+  it("combines symbols with a shapeCells pin: the pinned piece's region must match the pin exactly", () => {
+    // Free-growth (symbols only) board, exactly 3 cells so the whole board is the one
+    // piece - pinned to a 3-cell "I3" shape and carrying the board's only symbol.
+    const board = new Board(3, 1);
+    const cellSymbols = new Map([[0, 0]]);
+    const solutions = solve(
+      board,
+      {
+        symbols: { count: 1, cellSymbols },
+        shapeCells: new Map([[0, "I3"]]),
+      },
+      { limit: 10 },
+    );
+    expect(solutions.length).toBeGreaterThan(0);
+    for (const solution of solutions) {
+      const pinnedRegion = solution.find((r) => r.cells.includes(0))!;
+      expect([...pinnedRegion.cells].sort((a, b) => a - b)).toEqual([0, 1, 2]);
+    }
+  });
+
+  it("forbidIdenticalAdjacent rejects two congruent free-growth (symbols-only) regions touching", () => {
+    // 4x1 board, two adjacent 2-cell regions with the same symbol layout shape - both
+    // would be dominoes (congruent), which should be rejected when the rule is on.
+    const board = new Board(4, 1);
+    const cellSymbols = new Map([
+      [0, 0],
+      [2, 0],
+    ]);
+    const rejected = solve(
+      board,
+      { symbols: { count: 1, cellSymbols }, forbidIdenticalAdjacent: true },
+      { limit: 10 },
+    );
+    const allowed = solve(
+      board,
+      { symbols: { count: 1, cellSymbols }, forbidIdenticalAdjacent: false },
+      { limit: 10 },
+    );
+    expect(allowed.length).toBeGreaterThan(rejected.length);
   });
 });

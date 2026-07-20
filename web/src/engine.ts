@@ -3,7 +3,7 @@ export { Board } from "../../src/board.js";
 export { generateRandomBoardShape } from "../../src/boardshape.js";
 export { FULL_CATALOG, SHAPES_BY_SIZE } from "../../src/fullCatalog.js";
 export { createRandomGame } from "../../src/gamesetup.js";
-export type { Difficulty, RandomGame, RuleOverrides } from "../../src/gamesetup.js";
+export type { Difficulty, PieceRuleOverride, RandomGame, RuleOverrides } from "../../src/gamesetup.js";
 export { generatePuzzle } from "../../src/generator.js";
 export type { GeneratedPuzzle, GenerateOptions } from "../../src/generator.js";
 export { sizeRangeCatalog } from "../../src/polyomino.js";
@@ -15,5 +15,5 @@ export { canBecomeValidPiece, DEFAULT_CATALOG, buildCatalog, normalize, shapeOri
 export type { Offset, ShapeDef, ShapeCatalog } from "../../src/shapes.js";
 export { isUniqueSolution, solve } from "../../src/solver.js";
 export type { Solution, SolvedRegion } from "../../src/solver.js";
-export { evaluateDraft, validatePuzzle } from "../../src/validate.js";
+export { evaluateDraft, isPaintComplete, validatePuzzle } from "../../src/validate.js";
 export type { RegionResult, ValidationResult } from "../../src/validate.js";

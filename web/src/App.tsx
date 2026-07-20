@@ -1,10 +1,24 @@
 import { useMemo, useState } from "react";
 import "./App.css";
 import { BoardGrid } from "./BoardGrid";
-import { createRandomGame, mulberry32, normalize, solve, type Difficulty, type Offset, type RandomGame } from "./engine";
+import {
+  createRandomGame,
+  FULL_CATALOG,
+  mulberry32,
+  normalize,
+  SHAPES_BY_SIZE,
+  solve,
+  type Difficulty,
+  type Offset,
+  type PieceRuleOverride,
+  type RandomGame,
+} from "./engine";
+import { MiniShape } from "./MiniShape";
 import { PALETTE } from "./palette";
 import { RulesPanel } from "./RulesPanel";
 import { usePaintSession } from "./usePaintSession";
+
+type PieceMode = "random" | "none" | "specific" | "range";
 
 const BLANK_DIMENSIONS: Record<Difficulty, { width: number; height: number }> = {
   small: { width: 4, height: 3 },
@@ -13,7 +27,11 @@ const BLANK_DIMENSIONS: Record<Difficulty, { width: number; height: number }> = 
   extreme: { width: 8, height: 7 },
 };
 
-type Tool = { kind: "color"; index: number } | { kind: "erase-color" } | { kind: "erase-walls" };
+type Tool =
+  | { kind: "color"; index: number }
+  | { kind: "erase-color" }
+  | { kind: "erase-walls" }
+  | { kind: "add-walls" };
 
 function regionColorMap(game: RandomGame): Map<number, number> {
   const colors = new Map<number, number>();
@@ -36,7 +54,20 @@ export default function App() {
   const [ruleForbidAdjacent, setRuleForbidAdjacent] = useState(true);
   const [ruleUseSymbols, setRuleUseSymbols] = useState(false);
   const [ruleSymbolCount, setRuleSymbolCount] = useState(3);
-  const [ruleHintCount, setRuleHintCount] = useState(0);
+  const [ruleShapeCellCount, setRuleShapeCellCount] = useState(0);
+  const [pieceMode, setPieceMode] = useState<PieceMode>("random");
+  const [selectedShapeNames, setSelectedShapeNames] = useState<ReadonlySet<string>>(new Set());
+  const [rangeMin, setRangeMin] = useState(3);
+  const [rangeMax, setRangeMax] = useState(5);
+
+  const toggleShape = (name: string) => {
+    setSelectedShapeNames((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  };
 
   const shapeCellOverlay = useMemo(() => {
     const overlay = new Map<number, readonly Offset[]>();
@@ -45,7 +76,7 @@ export default function App() {
     generated.puzzle.solutionRegions.forEach((region, i) => {
       for (const cell of region.cells) regionByCell.set(cell, i);
     });
-    for (const cell of generated.puzzle.hints.keys()) {
+    for (const cell of generated.puzzle.shapeCells.keys()) {
       const regionIndex = regionByCell.get(cell);
       if (regionIndex === undefined) continue;
       const region = generated.puzzle.solutionRegions[regionIndex]!;
@@ -78,6 +109,14 @@ export default function App() {
   };
 
   const generateRandomPuzzle = () => {
+    if (pieceMode === "specific" && selectedShapeNames.size === 0) {
+      alert("Pick at least one allowed piece, or switch to \"Any shape in a size range\" / \"Random\".");
+      return;
+    }
+    if (pieceMode === "none" && !ruleUseSymbols) {
+      alert("\"No shape rule\" needs at least one other rule active - check \"One of each symbol\".");
+      return;
+    }
     setBusy(true);
     setUniqueCheck(null);
     setTimeout(() => {
@@ -87,14 +126,23 @@ export default function App() {
         const seed = isManualSeed
           ? Number(trimmed) >>> 0
           : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+        const pieces: PieceRuleOverride =
+          pieceMode === "specific"
+            ? { kind: "catalog", shapes: FULL_CATALOG.filter((s) => selectedShapeNames.has(s.name)) }
+            : pieceMode === "range"
+              ? { kind: "sizeBounds", min: rangeMin, max: rangeMax }
+              : pieceMode === "none"
+                ? { kind: "none" }
+                : { kind: "random" };
         const game = createRandomGame({
           difficulty,
           random: mulberry32(seed),
           ruleOverrides: {
             forbidIdenticalAdjacent: ruleForbidAdjacent,
-            hintCount: ruleHintCount,
+            shapeCellCount: ruleShapeCellCount,
             useSymbols: ruleUseSymbols,
-            ...(ruleUseSymbols ? { symbolCount: ruleSymbolCount } : {}),
+            symbolCount: ruleSymbolCount,
+            pieces,
           },
         });
         setLastSeed(seed);
@@ -130,7 +178,12 @@ export default function App() {
   const applyTool = (cellId: number) => {
     if (tool.kind === "color") session.paintCell(cellId, tool.index);
     else if (tool.kind === "erase-color") session.paintCell(cellId, null);
-    else session.eraseWallsAt(cellId);
+    // add-walls/erase-walls are handled per-edge via handleEdgeClick, not here.
+  };
+
+  const handleEdgeClick = (cellId: number, neighborId: number) => {
+    if (tool.kind === "add-walls") session.setWallAt(cellId, neighborId, true);
+    else if (tool.kind === "erase-walls") session.setWallAt(cellId, neighborId, false);
   };
 
   const checkUniqueSolution = () => {
@@ -182,45 +235,117 @@ export default function App() {
           )}
         </div>
 
-        <div className="row">
-          <label>
-            <input
-              type="checkbox"
-              checked={ruleForbidAdjacent}
-              onChange={(e) => setRuleForbidAdjacent(e.target.checked)}
-            />
-            Identical pieces can't touch
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={ruleUseSymbols}
-              onChange={(e) => setRuleUseSymbols(e.target.checked)}
-            />
-            One of each symbol
-          </label>
-          <label>
-            symbol types
-            <input
-              type="number"
-              min={2}
-              max={5}
-              value={ruleSymbolCount}
-              disabled={!ruleUseSymbols}
-              onChange={(e) => setRuleSymbolCount(Math.max(2, Math.min(5, Number(e.target.value) || 2)))}
-            />
-          </label>
-          <label>
-            piece-shape hints
-            <input
-              type="number"
-              min={0}
-              max={3}
-              value={ruleHintCount}
-              disabled={ruleUseSymbols}
-              onChange={(e) => setRuleHintCount(Math.max(0, Math.min(3, Number(e.target.value) || 0)))}
-            />
-          </label>
+        <div className="rule-list">
+          <div className="rule-row">
+            <label>
+              Pieces
+              <select value={pieceMode} onChange={(e) => setPieceMode(e.target.value as PieceMode)}>
+                <option value="random">Random</option>
+                <option value="none">None (rely on other rules)</option>
+                <option value="specific">Specific pieces</option>
+                <option value="range">Any shape in a size range</option>
+              </select>
+            </label>
+            {pieceMode === "range" && (
+              <>
+                <label>
+                  min size
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={rangeMin}
+                    onChange={(e) => {
+                      const v = Math.max(1, Math.min(5, Number(e.target.value) || 1));
+                      setRangeMin(v);
+                      if (v > rangeMax) setRangeMax(v);
+                    }}
+                  />
+                </label>
+                <label>
+                  max size
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={rangeMax}
+                    onChange={(e) => {
+                      const v = Math.max(1, Math.min(5, Number(e.target.value) || 1));
+                      setRangeMax(v);
+                      if (v < rangeMin) setRangeMin(v);
+                    }}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+
+          {pieceMode === "specific" && (
+            <div className="rule-row piece-picker">
+              {Object.entries(SHAPES_BY_SIZE).map(([size, shapes]) => (
+                <div key={size} className="piece-picker-group">
+                  {shapes.map((shape) => (
+                    <button
+                      key={shape.name}
+                      className={`piece-toggle ${selectedShapeNames.has(shape.name) ? "selected" : ""}`}
+                      onClick={() => toggleShape(shape.name)}
+                      title={shape.name}
+                    >
+                      <MiniShape cells={shape.cells} cellPx={9} />
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="rule-row">
+            <label>
+              <input
+                type="checkbox"
+                checked={ruleForbidAdjacent}
+                onChange={(e) => setRuleForbidAdjacent(e.target.checked)}
+              />
+              Identical pieces can't touch
+            </label>
+          </div>
+
+          <div className="rule-row">
+            <label>
+              <input
+                type="checkbox"
+                checked={ruleUseSymbols}
+                onChange={(e) => setRuleUseSymbols(e.target.checked)}
+              />
+              One of each symbol
+            </label>
+            <label>
+              symbol types
+              <input
+                type="number"
+                min={1}
+                max={5}
+                value={ruleSymbolCount}
+                disabled={!ruleUseSymbols}
+                onChange={(e) => setRuleSymbolCount(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
+              />
+            </label>
+          </div>
+
+          <div className="rule-row">
+            <label>
+              piece-shape hints
+              <input
+                type="number"
+                min={0}
+                max={3}
+                value={ruleShapeCellCount}
+                onChange={(e) =>
+                  setRuleShapeCellCount(Math.max(0, Math.min(3, Number(e.target.value) || 0)))
+                }
+              />
+            </label>
+          </div>
         </div>
       </section>
 
@@ -261,12 +386,20 @@ export default function App() {
                 />
               ))}
             </div>
-            <button
-              className={`wall-eraser-tool ${tool.kind === "erase-walls" ? "selected" : ""}`}
-              onClick={() => setTool({ kind: "erase-walls" })}
-            >
-              Erase walls
-            </button>
+            <div className="wall-tool-row">
+              <button
+                className={`wall-eraser-tool ${tool.kind === "add-walls" ? "selected" : ""}`}
+                onClick={() => setTool({ kind: "add-walls" })}
+              >
+                Add walls
+              </button>
+              <button
+                className={`wall-eraser-tool ${tool.kind === "erase-walls" ? "selected" : ""}`}
+                onClick={() => setTool({ kind: "erase-walls" })}
+              >
+                Erase walls
+              </button>
+            </div>
             {session.lastError && <p className="error-banner">{session.lastError}</p>}
           </div>
 
@@ -277,8 +410,12 @@ export default function App() {
               violatingCells={session.violatingCells}
               shapeCellOverlay={shapeCellOverlay}
               symbolOverlay={session.rules.symbols?.cellSymbols}
+              wallTool={
+                tool.kind === "add-walls" ? "add" : tool.kind === "erase-walls" ? "erase" : undefined
+              }
               onPaint={applyTool}
               onSeal={session.sealPiece}
+              onEdgeClick={handleEdgeClick}
             />
             {generated && !viewingSolution && session.isComplete && (
               <button className="generate-next-button" onClick={generateRandomPuzzle} disabled={busy}>

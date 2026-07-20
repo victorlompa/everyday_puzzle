@@ -1,4 +1,4 @@
-import { resolveRules, type Offset, type PuzzleRules, type ResolvedRules } from "./engine";
+import { resolveRules, type PuzzleRules } from "./engine";
 import { MiniShape } from "./MiniShape";
 import { PALETTE } from "./palette";
 import { HATCH_BACKGROUND, WALL_COLOR } from "./ruleStyles";
@@ -6,11 +6,6 @@ import { SymbolGlyph } from "./SymbolGlyph";
 
 export interface RulesPanelProps {
   readonly rules: PuzzleRules;
-}
-
-function exampleHintShapeCells(resolved: ResolvedRules, shapeName: string): readonly Offset[] {
-  if (resolved.mode !== "shapes") return [[0, 0]];
-  return resolved.shapes.find((s) => s.name === shapeName)?.cells ?? [[0, 0]];
 }
 
 function AdjacencyExample() {
@@ -35,20 +30,7 @@ export function RulesPanel({ rules }: RulesPanelProps) {
 
   return (
     <div className="rules-panel">
-      {resolved.mode === "symbols" ? (
-        <>
-          <h3>One of each symbol</h3>
-          <div style={{ display: "flex", gap: 10, marginBottom: 8 }}>
-            {Array.from({ length: resolved.symbolCount }, (_, i) => (
-              <SymbolGlyph key={i} symbolType={i} size={20} />
-            ))}
-          </div>
-          <p className="hint-text">
-            Pieces can be any connected shape, of any size - but every piece must contain
-            exactly one of each of the {resolved.symbolCount} symbols shown above.
-          </p>
-        </>
-      ) : (
+      {resolved.shapes && (
         <>
           <h3>Allowed pieces</h3>
           {isFreeform ? (
@@ -58,13 +40,27 @@ export function RulesPanel({ rules }: RulesPanelProps) {
           ) : (
             <div className="shape-list">
               {resolved.shapes.map((shape) => (
-                <div key={shape.name} className="shape-entry">
+                <div key={shape.name} className="shape-entry" title={shape.name}>
                   <MiniShape cells={shape.cells} />
-                  <span>{shape.name}</span>
                 </div>
               ))}
             </div>
           )}
+        </>
+      )}
+
+      {resolved.symbols && (
+        <>
+          <h3>One of each symbol</h3>
+          <div style={{ display: "flex", gap: 10, marginBottom: 8 }}>
+            {Array.from({ length: resolved.symbols.count }, (_, i) => (
+              <SymbolGlyph key={i} symbolType={i} size={20} />
+            ))}
+          </div>
+          <p className="hint-text">
+            {resolved.shapes ? "Every" : "Pieces can be any connected shape, of any size, but every"} piece
+            must contain exactly one of each of the {resolved.symbols.count} symbol(s) shown above.
+          </p>
         </>
       )}
 
@@ -75,13 +71,13 @@ export function RulesPanel({ rules }: RulesPanelProps) {
         </>
       )}
 
-      {resolved.hints.size > 0 && (
+      {resolved.shapeCellDefs.size > 0 && (
         <>
           <h3>Piece shape shown</h3>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <MiniShape cells={exampleHintShapeCells(resolved, [...resolved.hints.values()][0]!)} cellPx={11} color="#8d8d8d" />
+            <MiniShape cells={[...resolved.shapeCellDefs.values()][0]!.cells} cellPx={11} color="#8d8d8d" />
             <span className="hint-text">
-              {resolved.hints.size} cell(s) show the exact silhouette of the piece they belong to
+              {resolved.shapeCellDefs.size} cell(s) show the exact silhouette of the piece they belong to
             </span>
           </div>
         </>

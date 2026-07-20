@@ -24,21 +24,21 @@ function showPuzzle(title: string, puzzle: ReturnType<typeof generatePuzzle>) {
   console.log(renderBoard(puzzle.solution, (cell) => cellLabel.get(cell) ?? "?"));
 
   console.log(
-    `\nFixed edges (givens): ${puzzle.fixedEdges.length} + ${puzzle.hints.size} cell hint(s)`,
+    `\nFixed edges (givens): ${puzzle.fixedEdges.length} + ${puzzle.shapeCells.size} shape-cell pin(s)`,
   );
-  if (puzzle.hints.size > 0) {
+  if (puzzle.shapeCells.size > 0) {
     console.log(
-      "Hints:",
-      [...puzzle.hints.entries()].map(([cell, shape]) => `cell ${cell} = ${shape}`).join(", "),
+      "Shape-cell pins:",
+      [...puzzle.shapeCells.entries()].map(([cell, shape]) => `cell ${cell} = ${shape}`).join(", "),
     );
   }
 
-  console.log("\nPlayer board (givens + hints shown, the rest is for you to deduce):");
+  console.log("\nPlayer board (givens + shape-cell pins shown, the rest is for you to deduce):");
   console.log(
     renderBoard(puzzle.player, (cell) => {
-      const hintShape = puzzle.hints.get(cell);
-      if (!hintShape) return " ";
-      return (letterForShape.get(hintShape) ?? "?").toLowerCase();
+      const pinnedShape = puzzle.shapeCells.get(cell);
+      if (!pinnedShape) return " ";
+      return (letterForShape.get(pinnedShape) ?? "?").toLowerCase();
     }),
   );
 
@@ -57,13 +57,13 @@ showPuzzle(
 );
 
 showPuzzle(
-  "Free-form shape, size 3 to 5, with 1 hint",
+  "Free-form shape, size 3 to 5, with 1 shape-cell pin",
   generatePuzzle({
     width: 5,
     height: 4,
     rules: { sizeBounds: { min: 3, max: 5 } },
     random: mulberry32(7),
-    hintCount: 1,
+    shapeCellCount: 1,
   }),
 );
 
@@ -112,4 +112,32 @@ showPuzzle("Random game (irregular shape, medium difficulty)", randomGame);
   );
   const found = solve(symbolPuzzle.player, symbolPuzzle.rules, { limit: 2 });
   console.log(`\nSolutions found from the givens: ${found.length} (1 = unique, confirms the puzzle)`);
+}
+
+{
+  // Combined rules: a shape/size rule *and* symbols on the same board - every piece
+  // must be 3 to 5 cells *and* contain exactly one symbol (count: 1 is the simplest
+  // case: one marked cell per piece, on top of the usual shape constraint). Seed the
+  // symbol layout the same way gamesetup.ts does: solve the blank board with just the
+  // shape rule, then mark 1 cell per found region.
+  const width = 5;
+  const height = 4;
+  const shapeRule = { sizeBounds: { min: 3, max: 5 } };
+  const seedRandom = mulberry32(21);
+  const blank = new Board(width, height);
+  const [seedSolution] = solve(blank, shapeRule, { limit: 1, random: seedRandom });
+  const combinedSymbols = new Map<number, number>();
+  if (seedSolution) {
+    for (const region of seedSolution) combinedSymbols.set(region.cells[0]!, 0);
+  }
+  const combinedPuzzle = generatePuzzle({
+    width,
+    height,
+    rules: { ...shapeRule, symbols: { count: 1, cellSymbols: combinedSymbols } },
+    random: mulberry32(21),
+  });
+  console.log(`\n=== Combined rules: size 3-5 AND one symbol per piece ===`);
+  console.log(renderBoard(combinedPuzzle.solution, (cell) => (combinedSymbols.has(cell) ? "*" : " ")));
+  const combinedFound = solve(combinedPuzzle.player, combinedPuzzle.rules, { limit: 2 });
+  console.log(`\nSolutions found from the givens: ${combinedFound.length} (1 = unique, confirms the puzzle)`);
 }

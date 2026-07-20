@@ -13,7 +13,7 @@ describe("createRandomGame", () => {
       expect(validatePuzzle(puzzle.solution, puzzle.rules).valid).toBe(true);
       expect(solve(puzzle.player, puzzle.rules, { limit: 2 })).toHaveLength(1);
       expect(activeRules.length).toBeGreaterThanOrEqual(1);
-      expect(activeRules.length).toBeLessThanOrEqual(3);
+      expect(activeRules.length).toBeLessThanOrEqual(4);
     },
   );
 
@@ -28,34 +28,38 @@ describe("createRandomGame", () => {
     const { puzzle, activeRules } = createRandomGame({
       difficulty: "small",
       random: mulberry32(42),
-      ruleOverrides: { useSymbols: true, symbolCount: 3 },
+      ruleOverrides: { useSymbols: true, symbolCount: 3, pieces: { kind: "none" } },
     });
     expect(puzzle.rules.symbols?.count).toBe(3);
-    expect(activeRules.some((r) => r.includes("one of each of 3 symbols"))).toBe(true);
+    expect(activeRules.some((r) => r.includes("one of each of 3 symbol"))).toBe(true);
     expect(validatePuzzle(puzzle.solution, puzzle.rules).valid).toBe(true);
     expect(solve(puzzle.player, puzzle.rules, { limit: 2 })).toHaveLength(1);
   });
 
-  it("respects explicit forbidIdenticalAdjacent/hintCount overrides", () => {
+  it("respects explicit forbidIdenticalAdjacent/shapeCellCount overrides", () => {
     const { puzzle, activeRules } = createRandomGame({
       difficulty: "small",
       random: mulberry32(5),
-      ruleOverrides: { useSymbols: false, forbidIdenticalAdjacent: false, hintCount: 0 },
+      ruleOverrides: { useSymbols: false, forbidIdenticalAdjacent: false, shapeCellCount: 0 },
     });
     expect(puzzle.rules.symbols).toBeUndefined();
     expect(puzzle.rules.forbidIdenticalAdjacent).toBe(false);
-    expect(puzzle.hints.size).toBe(0);
+    expect(puzzle.shapeCells.size).toBe(0);
     expect(activeRules).not.toContain("identical pieces can't touch");
   });
 
   it("uses an exact catalog override when given one", () => {
-    const chosen = FULL_CATALOG.filter((s) => ["I3", "L3"].includes(s.name));
+    const chosen = FULL_CATALOG.filter((s) => ["monomino", "domino", "I3", "L3"].includes(s.name));
     const { puzzle } = createRandomGame({
       difficulty: "small",
       random: mulberry32(3),
-      ruleOverrides: { catalog: chosen },
+      ruleOverrides: { pieces: { kind: "catalog", shapes: chosen }, forbidIdenticalAdjacent: false },
     });
-    expect(puzzle.rules.catalog!.map((s) => s.name).sort()).toEqual(["I3", "L3"]);
+    const usedNames = puzzle.rules.catalog!.map((s) => s.name);
+    expect(usedNames.length).toBeGreaterThan(0);
+    for (const name of usedNames) {
+      expect(["monomino", "domino", "I3", "L3"]).toContain(name);
+    }
     expect(validatePuzzle(puzzle.solution, puzzle.rules).valid).toBe(true);
     expect(solve(puzzle.player, puzzle.rules, { limit: 2 })).toHaveLength(1);
   });
@@ -64,10 +68,38 @@ describe("createRandomGame", () => {
     const { puzzle } = createRandomGame({
       difficulty: "small",
       random: mulberry32(4),
-      ruleOverrides: { sizeBounds: { min: 2, max: 3 } },
+      ruleOverrides: { pieces: { kind: "sizeBounds", min: 2, max: 3 } },
     });
     expect(puzzle.rules.sizeBounds).toEqual({ min: 2, max: 3 });
     expect(solve(puzzle.player, puzzle.rules, { limit: 2 })).toHaveLength(1);
+  });
+
+  it("combines an explicit piece rule with symbols when both are requested", () => {
+    const { puzzle, activeRules } = createRandomGame({
+      difficulty: "small",
+      random: mulberry32(6),
+      ruleOverrides: {
+        pieces: { kind: "sizeBounds", min: 3, max: 5 },
+        useSymbols: true,
+        symbolCount: 1,
+      },
+    });
+    expect(puzzle.rules.sizeBounds).toEqual({ min: 3, max: 5 });
+    expect(puzzle.rules.symbols?.count).toBe(1);
+    expect(activeRules.some((r) => r.includes("sizeBounds") || r.includes("cells"))).toBe(true);
+    expect(activeRules.some((r) => r.includes("one of each of 1 symbol"))).toBe(true);
+    expect(validatePuzzle(puzzle.solution, puzzle.rules).valid).toBe(true);
+    expect(solve(puzzle.player, puzzle.rules, { limit: 2 })).toHaveLength(1);
+  });
+
+  it("throws when neither a piece rule nor symbols is active", () => {
+    expect(() =>
+      createRandomGame({
+        difficulty: "small",
+        random: mulberry32(1),
+        ruleOverrides: { pieces: { kind: "none" }, useSymbols: false },
+      }),
+    ).toThrow();
   });
 
   it("uses an irregular (non-rectangular) board shape at least some of the time", () => {
